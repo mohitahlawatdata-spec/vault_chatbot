@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if refresh %}<meta http-equiv="refresh" content="{{ refresh }}">{% endif %}
+  <title>{% block title %}{{ c.values.course_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>:root { --accent: {{ c.values.accent_color }}; }</style>
+</head>
+<body>
+  <header class="top"><a href="/">{{ c.values.business_name }}</a></header>
+  <main>{% block main %}{% endblock %}</main>
+  <footer>
+    {% for key, title in policies.items() %}<a href="/policies/{{ key }}">{{ title }}</a>{% endfor %}
+    <a href="/recover">Get my channel link again</a>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

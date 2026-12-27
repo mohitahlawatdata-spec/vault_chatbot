@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<section class="card narrow">
+  <h1>{{ title }}</h1>
+  {% if text %}<p>{{ text }}</p>{% endif %}
+  {% if recover %}<a class="button" href="/recover">Get my link again</a>{% endif %}
+  <p><a href="/">Go to the course page</a> or <a href="/policies/contact">contact us</a></p>
+</section>
+{% endblock %}

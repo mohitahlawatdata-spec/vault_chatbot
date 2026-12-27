@@ -1,0 +1,41 @@
+{% extends "admin/base.html" %}
+{% block main %}
+<h1>Price and texts</h1>
+<p>Changes work within seconds. Clear a box and save to get the starting text back.</p>
+<p class="small">You can use these words in any text, and they are replaced with the current value:
+  {% for name in placeholders %}<code>{{ "{" ~ name ~ "}" }}</code> {% endfor %}</p>
+<nav class="jump">{% for group in groups %}<a href="#{{ group.key }}">{{ group.title }}</a>{% endfor %}</nav>
+{% for group in groups %}
+<section class="card" id="{{ group.key }}">
+  <h2>{{ group.title }}</h2>
+  <p>{{ group.intro }}</p>
+  {% if saved == group.key %}<p class="note good" role="status">Saved.</p>{% endif %}
+  {% if typed_group == group.key %}<p class="error" role="alert">Nothing was saved. Correct the boxes marked below.</p>{% endif %}
+  <form method="post" action="/admin/settings/{{ group.key }}">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {% for s in group.settings %}
+    {% set value = typed.get(s.key, "") if typed_group == group.key else c.values[s.key] %}
+    {% set error = errors.get(s.key) if typed_group == group.key else None %}
+    <div class="field">
+      {% if s.kind == "yesno" %}
+      <label class="check"><input type="checkbox" name="{{ s.key }}" value="yes" {% if value == "yes" %}checked{% endif %}> {{ s.label }}</label>
+      {% else %}
+      <label for="{{ s.key }}">{{ s.label }}</label>
+      {% if s.kind == "long" %}
+      <textarea id="{{ s.key }}" name="{{ s.key }}" rows="{{ [[value.count("\n") + value | length // 80 + 2, 3] | max, 18] | min }}">
+{{ value }}</textarea>
+      {% elif s.kind == "color" %}
+      <input id="{{ s.key }}" name="{{ s.key }}" type="color" value="{{ value }}">
+      {% else %}
+      <input id="{{ s.key }}" name="{{ s.key }}" value="{{ value }}" {% if s.kind in ("whole", "money") %}class="short" inputmode="decimal"{% endif %}>
+      {% endif %}
+      {% endif %}
+      {% if s.help %}<p class="small">{{ s.help }}</p>{% endif %}
+      {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <button type="submit">Save {{ group.title | lower }}</button>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<article class="narrow">
+  <h1>{{ title }}</h1>
+  {{ body }}
+  {% if c.values.contact_email or c.values.contact_phone %}
+  <h2>{{ "How to reach us" if name == "contact" else "Contact" }}</h2>
+  <p>{{ c.values.business_name }}
+    {% if c.values.contact_email %}<br>Email: <a href="mailto:{{ c.values.contact_email }}">{{ c.values.contact_email }}</a>{% endif %}
+    {% if c.values.contact_phone %}<br>Phone: {{ c.values.contact_phone }}{% endif %}
+  </p>
+  {% endif %}
+</article>
+{% endblock %}

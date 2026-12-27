@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="admin">
+  <header class="top">
+    <strong>Admin</strong>
+    {% if tab %}
+    <nav>
+      <a href="/admin" {% if tab == "settings" %}aria-current="page"{% endif %}>Price and texts</a>
+      <a href="/admin/notes" {% if tab == "notes" %}aria-current="page"{% endif %}>Course notes</a>
+      <a href="/admin/payments" {% if tab == "payments" %}aria-current="page"{% endif %}>Payments</a>
+      <a href="/" target="_blank">View website</a>
+    </nav>
+    <form method="post" action="/admin/logout">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <button class="plain" type="submit">Log out</button>
+    </form>
+    {% endif %}
+  </header>
+  <main>{% block main %}{% endblock %}</main>
+  <script src="/static/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Your payment{% endblock %}
+{% block main %}
+<section class="card narrow">
+{% if state == "ready" %}
+  <h1>Payment received</h1>
+  <p>{{ c.text("success_text") }}</p>
+  <a class="button" href="{{ row.invite_link }}" rel="noopener">Join the private channel</a>
+  <p class="link">{{ row.invite_link }}</p>
+  <p>The link works for one person only, until {{ expires | india_time }}. Do not share it. If somebody else opens it first, you cannot join.</p>
+{% elif state == "joined" %}
+  <h1>You have joined the channel</h1>
+  <p>This link was used and no longer works. Open Telegram to find the channel in your chats.</p>
+  <p>Did somebody else use your link? <a href="/policies/contact">Contact us</a> with the payment ID below.</p>
+{% elif state == "preparing" %}
+  <h1>Payment received</h1>
+  <p>Your payment is safe. We are making your channel link, and this page will show it by itself.</p>
+  <p>If nothing appears after 10 minutes, <a href="/policies/contact">contact us</a>.</p>
+{% elif state == "expired" %}
+  <h1>Your link has expired</h1>
+  <p>Your payment is safe, but the link was not used in time. <a href="/policies/contact">Contact us</a> with the payment ID below and we will send a new one.</p>
+{% elif state == "removed" %}
+  <h1>This access has ended</h1>
+  <p>The channel access for this payment was removed. <a href="/policies/contact">Contact us</a> if you think this is a mistake.</p>
+{% else %}
+  <h1>Waiting for your payment</h1>
+  <p>If you have paid, this page will show your link by itself within a few minutes. Please do not pay again.</p>
+  <p>If you did not finish paying, <a href="/">go back to the course page</a>.</p>
+{% endif %}
+{% if row.razorpay_payment_id %}
+  <dl>
+    <dt>Payment ID</dt><dd>{{ row.razorpay_payment_id }}</dd>
+    <dt>Amount</dt><dd>{{ row.amount | rupees }}</dd>
+  </dl>
+  <p class="small">Save this payment ID. With it you can <a href="/recover">get your link again</a> on any phone.</p>
+{% endif %}
+</section>
+{% endblock %}

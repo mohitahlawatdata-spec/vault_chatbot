@@ -1,0 +1,38 @@
+{% extends "admin/base.html" %}
+{% macro note_form(note, button) %}
+<form method="post" action="/admin/notes">
+  <input type="hidden" name="form_token" value="{{ form_token }}">
+  {% if note.id %}<input type="hidden" name="note_id" value="{{ note.id }}">{% endif %}
+  <label>Question <input name="question" value="{{ note.question }}" maxlength="500" required></label>
+  <label>Answer
+<textarea name="answer" rows="4" maxlength="3500" required>
+{{ note.answer }}</textarea></label>
+  <label>Topic <input name="topic" value="{{ note.topic or "General" }}" maxlength="100"></label>
+  {% if note.id %}
+  <label class="check"><input type="checkbox" name="is_active" value="yes" {% if note.is_active %}checked{% endif %}> The bot uses this note</label>
+  {% endif %}
+  <button type="submit">{{ button }}</button>
+</form>
+{% endmacro %}
+{% block main %}
+<h1>Course notes</h1>
+<p>The AI answers only from these notes, and /faq shows them. Do not write prices or payment details here, because Telegram does not allow them in the bot.</p>
+{% if saved %}<p class="note good" role="status">Saved.</p>{% endif %}
+{% if error %}<p class="error" role="alert">Not saved. {{ error }}</p>{% endif %}
+<section class="card">
+  <h2>{{ "Correct this note" if form.id else "Add a note" }}</h2>
+  {{ note_form(form, "Save note" if form.id else "Add note") }}
+</section>
+{% for row in rows %}
+<details class="card">
+  <summary>{{ row.question }} <small>{{ row.topic }}{% if not row.is_active %}, off{% endif %}</small></summary>
+  {{ note_form(row, "Save note") }}
+  <form method="post" action="/admin/notes/{{ row.id }}/delete" data-confirm="Delete this note? This cannot be undone.">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <button class="plain danger" type="submit">Delete note</button>
+  </form>
+</details>
+{% else %}
+<p>There are no notes yet, so the AI cannot answer anything. Add the first one above.</p>
+{% endfor %}
+{% endblock %}

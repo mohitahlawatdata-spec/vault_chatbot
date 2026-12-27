@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block main %}
+{% if previous %}
+<p class="note">Already paid on this phone? <a href="{{ previous }}">Open your channel link</a></p>
+{% endif %}
+{% if failed %}
+<p class="note bad" role="alert">The payment did not go through. You can try again below. If money left your account, <a href="/recover">check your payment here</a> before paying again.</p>
+{% endif %}
+<section class="intro">
+  <p class="course-name">{{ c.values.course_name }}</p>
+  <h1>{{ c.text("headline") }}</h1>
+  <p>{{ c.text("course_intro") }}</p>
+</section>
+<div class="columns">
+  <section>
+    <h2>What you get</h2>
+    <ul class="points">
+      {% for point in c.lines("course_points") %}<li>{{ point }}</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="card" id="join">
+    {% if not ready %}
+    <h2>Payments are not available right now</h2>
+    <p>Please try again in a few minutes.</p>
+    {% elif not c.is_on("sales_open") %}
+    <h2>{{ c.text("sales_closed_text") }}</h2>
+    {% else %}
+    <p class="price">{{ c.price }} <small>one-time payment</small></p>
+    <form id="pay-form" novalidate>
+      <input type="hidden" name="shown_price" value="{{ c.price_paise }}">
+      <label for="name">Full name</label>
+      <input id="name" name="name" autocomplete="name" maxlength="100" required>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="200" required>
+      <label for="phone">Mobile number</label>
+      <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="20" required>
+      <p id="pay-error" class="error" role="alert" hidden></p>
+      <button type="submit" id="pay-button">{{ c.text("pay_button") }}</button>
+      <p class="small">By paying you agree to the <a href="/policies/terms">terms</a>, <a href="/policies/privacy">privacy policy</a> and <a href="/policies/refund">refund policy</a>. Payment is handled by Razorpay.</p>
+    </form>
+    <noscript><p class="error">Please turn on JavaScript to pay.</p></noscript>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if ready and c.is_on("sales_open") %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="/static/checkout.js"></script>
+{% endif %}
+{% endblock %}

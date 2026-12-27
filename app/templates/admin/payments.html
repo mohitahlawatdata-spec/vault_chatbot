@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% block main %}
+<h1>Payments</h1>
+<p>The latest 200 orders. "created" means the student opened the payment window but has not paid. To make a new link or remove someone, send <code>/resend</code> or <code>/remove</code> with the payment ID to your bot.</p>
+{% if rows %}
+<div class="table"><table>
+  <thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Amount</th><th>Status</th><th>Channel</th><th>Payment ID</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <td>{{ row.created_at | india_time }}</td>
+    <td>{{ row.name }}</td>
+    <td>{{ row.email }}<br>{{ row.phone }}</td>
+    <td class="number">{{ row.amount | rupees }}</td>
+    <td>{{ row.status }}</td>
+    <td>{% if row.status == "paid" %}{% if row.joined_telegram_id %}joined{% elif row.invite_link %}link not used yet{% else %}making the link{% endif %}{% endif %}</td>
+    <td>{{ row.razorpay_payment_id or "" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p>No orders yet.</p>
+{% endif %}
+{% endblock %}

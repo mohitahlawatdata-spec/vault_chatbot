@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Get my channel link again{% endblock %}
+{% block main %}
+<section class="card narrow">
+  <h1>Get your channel link again</h1>
+  <p>Paid but did not see your link? Enter the same details you used when paying. The payment ID starts with pay_ and is in the email from Razorpay.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/recover">
+    <label for="payment_id">Payment ID</label>
+    <input id="payment_id" name="payment_id" value="{{ form.payment_id }}" placeholder="pay_" autocapitalize="off" autocomplete="off" required>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" value="{{ form.email }}" autocomplete="email" required>
+    <label for="phone">Mobile number</label>
+    <input id="phone" name="phone" type="tel" value="{{ form.phone }}" autocomplete="tel" required>
+    <button type="submit">Find my payment</button>
+  </form>
+  <p class="small">Do not have the payment ID? <a href="/policies/contact">Contact us</a>.</p>
+</section>
+{% endblock %}
