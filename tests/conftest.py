@@ -16,9 +16,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import web
+from app import shop
 from app.config import Config
-from app.main import build_services, create_app
+from app.main import create_app
+from app.services import build_services
 
 from .fakes import OWNER, FakeInternet, FakeTelegram
 
@@ -97,7 +98,7 @@ def config():
 @pytest.fixture
 def world(clean_database, config):
     """The whole service running, with the bot polling a stand-in Telegram."""
-    for limit in (web.order_limit, web.recover_limit, web.razorpay_check_limit):
+    for limit in (shop.order_limit, shop.recover_limit, shop.razorpay_check_limit):
         limit._hits.clear()
     internet = FakeInternet(POSTGREST)
     telegram = FakeTelegram()

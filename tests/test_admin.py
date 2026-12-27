@@ -7,7 +7,8 @@ import pytest
 
 from app.config import RedactingFormatter
 from app.content import GROUPS, SETTINGS, check_value, format_rupees, payment_details_in
-from app.web import clean_phone, simple_markup
+from app.markup import simple_markup
+from app.shop import clean_phone
 
 from .test_payments import come_back, make_order, settle
 

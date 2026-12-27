@@ -2,75 +2,26 @@
 
 import json
 import logging
-import re
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
-from markupsafe import Markup, escape
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+)
 
-from .db import DatabaseError, parse_time, utc_now
+from . import shop
+from .db import DatabaseError, parse_time
+from .markup import simple_markup
 from .payments import RazorpayError
-from .security import RateLimit
+from .shop import POLICIES, Refused
 
 log = logging.getLogger(__name__)
 router = APIRouter()
 
-POLICIES = {
-    "terms": "Terms and conditions",
-    "privacy": "Privacy policy",
-    "refund": "Refund policy",
-    "contact": "Contact us",
-}
 ORDER_COOKIE = "order"
-
-# Many phones in India share one address, so these limits are generous.
-order_limit = RateLimit(30, 10 * 60)
-recover_limit = RateLimit(20, 10 * 60)
-razorpay_check_limit = RateLimit(1, 8)
-
-
-def simple_markup(text: str) -> Markup:
-    """Turns the owner's plain text into HTML: "# heading", "- list item", paragraphs."""
-    html: list[str] = []
-    for block in re.split(r"\n\s*\n", text.strip()):
-        paragraph: list[Markup] = []
-        items: list[Markup] = []
-
-        def flush() -> None:
-            if paragraph:
-                html.append(f"<p>{'<br>'.join(paragraph)}</p>")
-                paragraph.clear()
-            if items:
-                html.append("<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>")
-                items.clear()
-
-        for line in block.splitlines():
-            if line.startswith("# "):
-                flush()
-                html.append(f"<h2>{escape(line[2:])}</h2>")
-            elif line.startswith("- "):
-                if paragraph:
-                    flush()
-                items.append(escape(line[2:]))
-            else:
-                if items:
-                    flush()
-                paragraph.append(escape(line))
-        flush()
-    return Markup("\n".join(html))
-
-
-def clean_phone(raw: str) -> str | None:
-    """Returns the number as +<country><number>, or None. Ten digits means India."""
-    digits = re.sub(r"[\s\-().]", "", raw)
-    if re.fullmatch(r"0?[6-9]\d{9}", digits, re.ASCII):
-        return "+91" + digits[-10:]
-    if re.fullmatch(r"(\+|00)?91[6-9]\d{9}", digits, re.ASCII):
-        return "+91" + digits[-10:]
-    if re.fullmatch(r"\+[1-9]\d{7,14}", digits, re.ASCII) and not digits.startswith("+91"):
-        return digits
-    return None
 
 
 def client_ip(request: Request) -> str:
@@ -81,7 +32,7 @@ def client_ip(request: Request) -> str:
 async def page(request: Request, template: str, status: int = 200, **values) -> HTMLResponse:
     services = request.app.state.services
     content = values.pop("content", None) or await services.content.get()
-    return services.templates.TemplateResponse(
+    return request.app.state.templates.TemplateResponse(
         request, template, {"c": content, "policies": POLICIES, **values}, status_code=status
     )
 
@@ -142,49 +93,16 @@ async def create_order(
     shown_price: str = Form(""),
 ):
     services = request.app.state.services
-
-    def refuse(message: str, status: int = 400, **extra) -> JSONResponse:
-        return JSONResponse({"error": message, **extra}, status)
-
-    if not order_limit.allow(client_ip(request)):
-        return refuse("Too many tries. Please wait a few minutes.", 429)
-    name = " ".join(name.split())
-    email = email.strip().lower()
-    clean = clean_phone(phone)
-    if not 2 <= len(name) <= 100:
-        return refuse("Please enter your full name.", field="name")
-    if len(email) > 200 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-        return refuse("Please enter a correct email address.", field="email")
-    if clean is None:
-        return refuse("Please enter a correct 10-digit mobile number.", field="phone")
-
     try:
-        content = await services.content.fresh()
-        if not (content.loaded and services.config.payments_ready):
-            return refuse("Payments are not available right now. Please try again later.", 503)
-        if not content.is_on("sales_open"):
-            return refuse(content.text("sales_closed_text"), 403)
-        # The price comes from the database only. What the browser showed is compared,
-        # never used, so nobody is charged an amount they did not see.
-        amount = content.price_paise
-        if shown_price != str(amount):
-            return refuse("The price has just changed. Please reload the page.", 409)
-        order_id = await services.razorpay.create_order(amount)
-        await services.db.add_order(order_id, name, email, clean, amount)
-    except (DatabaseError, RazorpayError) as error:
-        log.error("Could not create an order: %s", error)
-        return refuse("Could not start the payment. Please try again in a minute.", 502)
-
+        order_id = await shop.start_order(
+            services, client_ip(request), name, email, phone, shown_price
+        )
+        row = await services.db.find_payment("razorpay_order_id", order_id)
+    except Refused as error:
+        return JSONResponse({"error": error.message, "field": error.field}, error.status)
     response = JSONResponse(
         {
-            "key": services.razorpay.key_id,
-            "order_id": order_id,
-            "amount": amount,
-            "currency": "INR",
-            "name": content.values["business_name"],
-            "description": content.values["course_name"],
-            "prefill": {"name": name, "email": email, "contact": clean},
-            "theme": {"color": content.values["accent_color"]},
+            **shop.checkout_options(services, await services.content.get(), row),
             "callback_url": f"{services.config.base_url}/payment/callback",
         }
     )
@@ -210,10 +128,9 @@ async def payment_callback(
     services = request.app.state.services
     if not razorpay_payment_id:  # Razorpay sends error details instead when a payment fails.
         return RedirectResponse("/?payment=failed", 303)
-    if not services.razorpay.checkout_signature_ok(
-        razorpay_order_id, razorpay_payment_id, razorpay_signature
+    if not await shop.confirm_checkout(
+        services, razorpay_order_id, razorpay_payment_id, razorpay_signature
     ):
-        log.warning("Refused a payment with a wrong signature")
         return await page(
             request,
             "message.html",
@@ -221,11 +138,6 @@ async def payment_callback(
             title="We could not verify this payment",
             text="If money left your account, please contact us with your payment ID.",
         )
-    try:
-        await services.access.record(await services.razorpay.fetch_payment(razorpay_payment_id))
-    except (DatabaseError, RazorpayError) as error:
-        # The success page and the webhook will both try again.
-        log.error("Could not record a payment yet: %s", error)
     return RedirectResponse(success_path(request, razorpay_order_id), 303)
 
 
@@ -268,10 +180,7 @@ async def success_page(request: Request, order_id: str, t: str = ""):
             recover=True,
         )
     try:
-        row = await services.db.find_payment("razorpay_order_id", order_id)
-        if row and row["status"] in ("created", "failed") and razorpay_check_limit.allow(order_id):
-            await services.access.refresh(order_id)
-            row = await services.db.find_payment("razorpay_order_id", order_id)
+        row, state = await shop.load_order(services, order_id)
     except (DatabaseError, RazorpayError) as error:
         log.error("Could not load a success page: %s", error)
         return await page(
@@ -285,16 +194,6 @@ async def success_page(request: Request, order_id: str, t: str = ""):
     if row is None:
         return await page(request, "message.html", 404, title="Order not found", text="")
 
-    if row["status"] != "paid":
-        state = row["status"]  # created, failed or removed
-    elif row["joined_telegram_id"]:
-        state = "joined"
-    elif not row["invite_link"]:
-        state = "preparing"
-    elif parse_time(row["link_expires_at"]) <= utc_now():
-        state = "expired"
-    else:
-        state = "ready"
     expires = parse_time(row["link_expires_at"]) if row["link_expires_at"] else None
     return await page(
         request,
@@ -319,33 +218,11 @@ async def recover(
     phone: str = Form(""),
 ):
     """Finds the payment again on another phone or after the browser was closed."""
-    services = request.app.state.services
-    form = {"payment_id": payment_id, "email": email, "phone": phone}
-
-    async def refuse(message: str, status: int):
-        return await page(request, "recover.html", status, error=message, form=form)
-
-    if not recover_limit.allow(client_ip(request)):
-        return await refuse("Too many tries. Please wait a few minutes.", 429)
-    payment_id = payment_id.strip()
-    not_found = (
-        "We could not find a payment with these details. Enter the same email and phone "
-        "you used when paying, or contact us."
-    )
-    if not re.fullmatch(r"pay_\w{5,40}", payment_id, re.ASCII):
-        return await refuse("The payment ID starts with pay_. It is in Razorpay's email.", 400)
     try:
-        row = await services.db.find_payment("razorpay_payment_id", payment_id)
-        if row is None and services.config.payments_ready:
-            try:
-                payment = await services.razorpay.fetch_payment(payment_id)
-            except RazorpayError:
-                return await refuse(not_found, 404)
-            await services.access.record(payment)
-            row = await services.db.find_payment("razorpay_payment_id", payment_id)
-    except (DatabaseError, RazorpayError) as error:
-        log.error("Could not recover a payment: %s", error)
-        return await refuse("Something is not working right now. Please try again soon.", 503)
-    if row is None or row["email"] != email.strip().lower() or row["phone"] != clean_phone(phone):
-        return await refuse(not_found, 404)
-    return RedirectResponse(success_path(request, row["razorpay_order_id"]), 303)
+        order_id = await shop.recover_order(
+            request.app.state.services, client_ip(request), payment_id, email, phone
+        )
+    except Refused as error:
+        form = {"payment_id": payment_id, "email": email, "phone": phone}
+        return await page(request, "recover.html", error.status, error=error.message, form=form)
+    return RedirectResponse(success_path(request, order_id), 303)

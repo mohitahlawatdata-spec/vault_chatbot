@@ -11,7 +11,8 @@ import logging
 import re
 import time
 from collections import defaultdict
-from datetime import datetime, time as clock_time, timedelta, timezone
+from datetime import datetime, timezone
+from datetime import time as clock_time
 
 from telegram import (
     BotCommand,
@@ -36,13 +37,12 @@ from telegram.request import BaseRequest
 from .ai import AIError, Gemini
 from .config import Config
 from .content import ContentStore, format_rupees, has_invite_link, payment_details_in
-from .db import Database, DatabaseError
+from .db import INDIA, Database, DatabaseError
 from .payments import Access, Razorpay, RazorpayError
 from .security import AdminAuth
 
 log = logging.getLogger(__name__)
 
-INDIA = timezone(timedelta(hours=5, minutes=30))
 ALLOWED_UPDATES = [Update.MESSAGE, Update.CHAT_MEMBER, Update.MY_CHAT_MEMBER]
 
 STUDENT_COMMANDS = [
@@ -211,7 +211,7 @@ class CourseBot:
 
     @staticmethod
     def _polling_error(error: TelegramError) -> None:
-        # A short "Conflict" is normal while Railway replaces the old copy with a new one.
+        # A short "Conflict" is normal while the host replaces the old copy with a new one.
         log.warning("Telegram connection problem, trying again: %s", error)
 
     async def on_error(self, update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -385,7 +385,7 @@ class CourseBot:
         if time.monotonic() - self._last_ai_alert > 60 * 60:
             self._last_ai_alert = time.monotonic()
             await self.alert_owner(
-                f"The AI is not working: {error}. Check GEMINI_API_KEY on Railway "
+                f"The AI is not working: {error}. Check GEMINI_API_KEY in your settings "
                 "and the Gemini model on the admin page (/admin)."
             )
 
@@ -451,8 +451,8 @@ class CourseBot:
         if self._admin_auth is None:
             await update.message.reply_text("Set SUPABASE_SECRET_KEY first.")
             return
-        # The token is after "#", which browsers never send to servers or write in logs.
-        link = f"{self._config.base_url}/admin/login#{self._admin_auth.new_login_token()}"
+        token = self._admin_auth.new_login_token()
+        link = self._config.base_url + self._config.admin_path.format(token=token)
         await update.message.reply_text(
             f"Open this link to change the price, texts and course notes:\n{link}\n\n"
             "It works once, for 10 minutes. Do not share it.",
@@ -523,10 +523,11 @@ class CourseBot:
 
         async def razorpay() -> str:
             await self._razorpay.check()
-            if not self._config.razorpay_webhook_secret:
-                raise RazorpayError("RAZORPAY_WEBHOOK_SECRET is not set")
             test = self._config.razorpay_key_id.startswith("rzp_test_")
-            return "TEST mode, no real money" if test else "LIVE mode, real money"
+            mode = "TEST mode, no real money" if test else "LIVE mode, real money"
+            if not self._config.razorpay_webhook_secret:
+                mode += " (no webhook, so I ask Razorpay every minute)"
+            return mode
 
         async def channel() -> str:
             if not self._config.channel_id:
