@@ -22,7 +22,6 @@ REQUIRED = (
     "SUPABASE_SECRET_KEY",
     "RAZORPAY_KEY_ID",
     "RAZORPAY_KEY_SECRET",
-    "RAZORPAY_WEBHOOK_SECRET",
 )
 
 
@@ -40,6 +39,7 @@ class Config:
     razorpay_webhook_secret: str = field(default="", repr=False)
     base_url: str = "http://localhost:8000"
     port: int = 8000
+    admin_path: str = "/admin/login#{token}"
     missing: tuple[str, ...] = ()
 
     @property

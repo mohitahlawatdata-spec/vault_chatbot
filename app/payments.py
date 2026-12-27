@@ -180,6 +180,18 @@ class Access:
             if payment["status"] in ("authorized", "captured"):
                 await self.record(payment)
 
+    async def find_missed_payments(self, hours: float) -> None:
+        """Asks Razorpay about recent unpaid orders.
+
+        This records a payment even if the student closed the browser and no webhook
+        arrived. On Streamlit it replaces the webhook.
+        """
+        for row in await self._db.unpaid_orders(utc_now() - timedelta(hours=hours)):
+            try:
+                await self.refresh(row["razorpay_order_id"])
+            except RazorpayError as error:
+                log.error("Could not check order %s: %s", row["razorpay_order_id"], error)
+
     # --- invite links -----------------------------------------------------------
 
     async def ensure_link(self, row_id: int) -> None:
@@ -334,11 +346,20 @@ async def daily_cleanup(db: Database, content: ContentStore) -> None:
 
 
 async def maintenance_loop(db: Database, content: ContentStore, access: Access) -> None:
-    """Every minute: retry missing links. Every day: delete old chats."""
-    next_cleanup = utc_now()
+    """Every minute: find missed payments and retry links. Every day: delete old chats.
+
+    Older unpaid orders are checked at the start, which also covers the time the app
+    was asleep, and then every half hour.
+    """
+    next_cleanup = next_long_check = utc_now()
     while True:
         try:
             await access.retry_missing_links()
+            if utc_now() >= next_long_check:
+                await access.find_missed_payments(hours=72)
+                next_long_check = utc_now() + timedelta(minutes=30)
+            else:
+                await access.find_missed_payments(hours=1)
             if utc_now() >= next_cleanup:
                 await daily_cleanup(db, content)
                 next_cleanup = utc_now() + timedelta(days=1)

@@ -5,8 +5,9 @@ import logging
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .content import GROUPS, PLACEHOLDERS, Content, check_group, payment_details_in
+from .content import GROUPS, PLACEHOLDERS, Content, check_group
 from .db import DatabaseError
+from .shop import check_note
 
 log = logging.getLogger(__name__)
 SESSION_COOKIE = "admin_session"
@@ -40,7 +41,9 @@ def render(request: Request, template: str, status: int = 200, **values) -> HTML
     session = request.cookies.get(SESSION_COOKIE, "")
     values["form_token"] = services.admin_auth.form_token(session) if services.admin_auth else ""
     values.setdefault("saved", request.query_params.get("saved"))
-    return services.templates.TemplateResponse(request, template, values, status_code=status)
+    return request.app.state.templates.TemplateResponse(
+        request, template, values, status_code=status
+    )
 
 
 def login_page(request: Request, status: int = 200, error: str = "") -> HTMLResponse:
@@ -140,13 +143,7 @@ async def save_note(
     """Adds a note, or changes the one with the given ID."""
     services = request.app.state.services
     question, answer, topic = question.strip(), answer.strip(), topic.strip() or "General"
-    error = ""
-    if not question or not answer:
-        error = "Write both a question and an answer."
-    elif len(question) > 500 or len(answer) > 3500 or len(topic) > 100:
-        error = "This is too long. Split it into smaller notes."
-    elif found := payment_details_in(f"{question}\n{answer}", services.config.base_url):
-        error = f"This contains {found}. Telegram does not allow that in the bot."
+    error = check_note(question, answer, topic, services.config.base_url)
     if error:
         form = {
             "id": note_id,

@@ -3,7 +3,8 @@
 A Telegram bot that answers students' questions about a course with AI, and a small
 website where they pay once and get a private channel link for one person.
 
-- **Set it up:** follow [docs/SETUP.md](docs/SETUP.md), one step at a time.
+- **Set it up on Streamlit (free, for testing):** follow [docs/SETUP.md](docs/SETUP.md), one step at a time.
+- **Sell to real students:** move to Railway with [docs/RAILWAY.md](docs/RAILWAY.md).
 - **Change the price, texts, limits or course notes:** send `/admin` to your bot and open
   the link. No code and no restart needed.
 
@@ -11,12 +12,16 @@ website where they pay once and get a private channel link for one person.
 
 | File | Job |
 | --- | --- |
-| `app/main.py` | Starts the website and the bot together |
+| `streamlit_app.py` | Start file on Streamlit |
+| `app/st_student.py`, `app/st_owner.py` | The Streamlit pages for students and for the owner |
+| `app/runtime.py` | Keeps one bot running behind the Streamlit pages |
+| `app/main.py` | Start file on Railway |
+| `app/web.py`, `app/admin.py` | The same pages for Railway, plus the Razorpay webhook |
+| `app/shop.py` | Orders, payments and link recovery, shared by both websites |
+| `app/services.py` | Connects the parts and starts the bot |
 | `app/content.py` | Every setting the owner can change, with its starting value |
-| `app/admin.py` | The owner's admin page |
 | `app/bot.py` | Telegram commands and messages |
 | `app/ai.py` | AI answers and the fixed rules the AI must follow |
-| `app/web.py` | Course page, checkout, webhook and success page |
 | `app/payments.py` | Razorpay checks, invite links, `/resend` and `/remove` |
 | `app/db.py` | Reads and writes the database |
 | `sql/` | Creates the tables and adds sample course notes |

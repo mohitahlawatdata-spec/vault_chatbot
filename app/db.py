@@ -1,11 +1,14 @@
 """All database access, through Supabase's REST API with the server's secret key."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
 
 PAGE_SIZE = 1000  # Supabase returns at most 1000 rows per request.
+
+
+INDIA = timezone(timedelta(hours=5, minutes=30))
 
 
 class DatabaseError(Exception):
@@ -18,6 +21,11 @@ def utc_now() -> datetime:
 
 def parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def india_time(value: str | datetime) -> str:
+    moment = parse_time(value) if isinstance(value, str) else value
+    return moment.astimezone(INDIA).strftime("%d %b %Y, %I:%M %p")
 
 
 class Database:
@@ -199,6 +207,11 @@ class Database:
     async def paid_without_link(self) -> list[dict]:
         return await self._select(
             "payments", status="eq.paid", invite_link="is.null", order="id.asc"
+        )
+
+    async def unpaid_orders(self, since: datetime) -> list[dict]:
+        return await self._select_all(
+            "payments", status="in.(created,failed)", created_at=f"gte.{since.isoformat()}"
         )
 
     async def mark_paid(self, order_id: str, payment_id: str) -> bool:

@@ -184,8 +184,7 @@ GROUPS = (
                 "Gemini model",
                 "",
                 "text",
-                "Leave empty to use the one set on Railway. "
-                "Change it if Google retires the current model.",
+                "Leave empty to use the usual one. Change it if Google retires the current model.",
             ),
             Setting(
                 "retention_days",
@@ -242,7 +241,7 @@ GROUPS = (
                 "- Razorpay handles payments. We never see your UPI PIN or card details.\n"
                 "- Google Gemini writes the bot's answers. Google may use these chats to improve "
                 "its products, so please do not share personal or payment details with the bot.\n"
-                "- Supabase and Railway host our database and website.\n\n"
+                "- Supabase stores our database, and our hosting provider runs the website and the bot.\n\n"
                 "# How long we keep it\n"
                 "Bot chats are deleted after {retention_days} days, or at once if you send "
                 "/deletemydata to the bot. Questions you send with /help also reach the teacher's "

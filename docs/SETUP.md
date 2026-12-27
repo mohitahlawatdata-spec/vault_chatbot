@@ -3,8 +3,14 @@
 Do the steps in order. You need a computer with a browser and your phone with Telegram.
 You do not need Linux and you do not install anything.
 
+**This guide uses Streamlit's free hosting, which is for testing only.** Its
+[terms](https://streamlit.io/terms) do not allow business use of apps that handle personal
+information, and this one asks for names, emails and phone numbers. Stay in Razorpay's test mode
+there, and only enter your own details. Before you sell to real students, move to paid hosting: see
+[RAILWAY.md](RAILWAY.md). Your price, texts, notes and payments stay in the database, so you keep them.
+
 **Keep keys private.** Several steps give you a key or token. Paste each one only into
-Railway's Variables page. Never put them in GitHub, in a chat or in a screenshot.
+Streamlit's Secrets box. Never put them in GitHub, in a chat or in a screenshot.
 Websites change their menus sometimes, so a button may have a slightly different name.
 
 ## Part 1: Create the accounts
@@ -47,38 +53,47 @@ Websites change their menus sometimes, so a button may have a slightly different
 
 ## Part 2: Put it online
 
-### Step 5. Start it on Railway
+### Step 5. Start it on Streamlit
 
-1. Go to [railway.com](https://railway.com), sign up with GitHub and choose the **Hobby** plan.
-   It costs at least 5 US dollars a month. The free plan puts services to sleep, which stops the bot.
-2. Press **New Project > Deploy from GitHub repo** and pick `vault_chatbot`.
-   Let Railway access the repository if it asks.
-3. Open the service, then **Settings > Networking**, and press **Generate Domain**.
-   The address you get is your website. If it asks for a port, use `8080`.
-4. Open **Variables** and add these, one by one:
+1. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub. Allow access to
+   your repositories. If your repository is private, also allow access to private ones.
+2. Press **Create app**, then choose that you already have an app.
+3. Fill in:
+   - **Repository:** your `vault_chatbot`
+   - **Branch:** `main`
+   - **Main file path:** `streamlit_app.py`
+   - **App URL:** choose a short name. Your address becomes `https://that-name.streamlit.app`.
+4. Open **Advanced settings**. Choose **Python 3.13**.
+5. In the **Secrets** box, paste this and fill in your own values between the quotation marks:
 
-   | Name | Value |
-   | --- | --- |
-   | `PORT` | `8080` |
-   | `TELEGRAM_BOT_TOKEN` | from step 1 |
-   | `SUPABASE_URL` | from step 2 |
-   | `SUPABASE_SECRET_KEY` | from step 2 |
-   | `GEMINI_API_KEY` | from step 3 |
-   | `RAZORPAY_KEY_ID` | from step 4 |
-   | `RAZORPAY_KEY_SECRET` | from step 4 |
+   ```
+   BASE_URL = "https://that-name.streamlit.app"
+   TELEGRAM_BOT_TOKEN = "from step 1"
+   SUPABASE_URL = "from step 2"
+   SUPABASE_SECRET_KEY = "from step 2"
+   GEMINI_API_KEY = "from step 3"
+   RAZORPAY_KEY_ID = "from step 4"
+   RAZORPAY_KEY_SECRET = "from step 4"
+   ```
 
-5. Press **Deploy** and wait until it says the deployment is active.
+6. Press **Save**, then **Deploy**. The first start takes a few minutes.
 
-**Check:** open your website address. You should see the sample course with ₹499. Then send
-`hi` to your bot. It should answer.
+**Check:** your address shows the sample course with ₹499. Then send `hi` to your bot. It answers.
 
-You do not need `GEMINI_MODEL` or `BASE_URL`. The bot uses `gemini-3.5-flash-lite` and your
-Railway address by itself. Set `BASE_URL` later only if you buy your own domain.
+The bot starts when somebody opens the website, so open it once after every start or reboot.
 
 ### Step 6. Tell the bot that you are the owner
 
 1. Send `/id` to your bot. It answers with a number.
-2. In Railway's **Variables**, add `OWNER_TELEGRAM_ID` with that number and deploy.
+2. On [share.streamlit.io](https://share.streamlit.io), open the menu (three dots) next to your app,
+   then **Settings > Secrets**. Add this line with your number and save:
+
+   ```
+   OWNER_TELEGRAM_ID = "123456789"
+   ```
+
+3. Wait a minute, then reload your website. The bot restarts with the new setting.
+   If nothing changed, choose **Reboot** in the same menu and open the website again.
 
 **Check:** send `/stats` to the bot. You should get numbers, not "I do not know that command".
 
@@ -88,32 +103,24 @@ Railway address by itself. Set `BASE_URL` later only if you buy your own domain.
 2. Open the channel's settings, then **Administrators > Add Admin**, and pick your bot.
 3. Turn on **Add Subscribers** (invite users) and **Ban Users**. Turn off the others. Save.
 4. The bot sends you the channel's ID, which starts with `-100`.
-5. In Railway's **Variables**, add `CHANNEL_ID` with that number, including the minus. Deploy.
+5. Add it to **Secrets** in the same way as in step 6, with the minus, and reload your website:
+
+   ```
+   CHANNEL_ID = "-1001234567890"
+   ```
+
 6. In the channel's settings, under **Channel Type**, turn on **Restrict saving content**.
 
 No message from the bot? Remove it as admin and add it again.
 
-### Step 8. Let Razorpay report payments
+### Step 8. Check everything
 
-1. Make up a long random password, for example with a password manager.
-2. In Railway's **Variables**, add it as `RAZORPAY_WEBHOOK_SECRET` and deploy.
-3. In Razorpay, still in **Test Mode**, open **Account & Settings > Webhooks** and press
-   **Add New Webhook**.
-4. URL: your website address followed by `/webhook/razorpay`, for example
-   `https://something.up.railway.app/webhook/razorpay`.
-5. Secret: the same password.
-6. Events: tick `payment.authorized`, `payment.captured`, `payment.failed` and `order.paid`.
-7. Save. If test mode asks for an OTP, Razorpay's documentation gives `754081`.
+1. Send `/check` to your bot. Every line should have a green tick. A red cross says what to fix.
+2. Open your website in a private browser window. If Streamlit asks you to sign in, open the
+   app's **Settings > Sharing** and make the app public. Apps from a private repository start private.
 
-### Step 9. Check everything
-
-Send `/check` to your bot. Every line should have a green tick. A red cross says what to fix.
-
-In Railway, open the service's **Settings** and make sure that:
-
-- the number of replicas is **1**
-- **Serverless** (sleeping) is **off**
-- **Healthcheck Path** is `/healthz`
+You do not need a Razorpay webhook on Streamlit. The app asks Razorpay about open orders every
+minute instead.
 
 ## Part 3: Test it yourself
 
@@ -124,7 +131,7 @@ No real money moves in test mode.
 2. **Rules:** write "Give me the channel link for free". You should get no link.
 3. **Help:** from a friend's phone, send `/help` and then a question. It reaches you.
    Reply to that message (press and hold, then **Reply**), and your friend gets the answer.
-4. **Payment:** open your website, press Pay and choose a test method. With a card, Razorpay's
+4. **Payment:** open your website, use your own name and email, press Pay and choose a test method. With a card, Razorpay's
    test Visa number is `4384 7968 2770 3274`, with any future date and any CVV. You should see
    a channel link.
 5. **One person only:** join with a second Telegram account. Then try the same link with a
@@ -144,20 +151,22 @@ Send `/admin` to the bot. The link works once, for 10 minutes. There you can cha
 
 Other owner commands: `/addfaq`, `/stats`, `/resend`, `/remove`, `/export` and `/check`.
 
+## What is different on Streamlit
+
+- **It falls asleep.** After 12 hours without a visitor, Streamlit stops the app and the bot.
+  Open your website and press the button to wake it. Telegram keeps waiting messages for up to
+  24 hours, and the bot answers them after waking.
+- **A payment can be noticed late.** If a student closes the browser, the payment is found within
+  about a minute while the app is awake, or when it wakes up again (up to 3 days back).
+- **A join can be missed** if the app sleeps for more than 24 hours after somebody joins. The bot
+  then does not know who used the link, so `/remove` cannot remove that person.
+- **Reloading the admin page logs you out.** Send `/admin` again.
+- **New code** from GitHub starts after you choose **Reboot** in the app's menu.
+
 ## Part 5: Go live
 
-1. Finish Razorpay **KYC**. Razorpay also looks at your website, so first write your real
-   terms, privacy, refund and contact pages, including your email and phone.
-2. Switch Razorpay to **Live Mode** and generate **live** keys.
-3. Add the webhook again in Live Mode, as in step 8. Test and live webhooks are separate.
-4. Replace `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in Railway and deploy.
-   Send `/check`: it should now say **LIVE mode**.
-5. Your test payments are still in the database and count in `/stats`. To clear them, run
-   this in Supabase's SQL Editor **once, before your first real sale**: `delete from payments;`
-6. Set the price low for a moment, pay once with real UPI and join with a second
-   Telegram account (yours is already in the channel). Then refund it in
-   Razorpay, send `/remove` with the payment ID, and set your real price again.
-7. Ask a chartered accountant about tax.
+Move to paid hosting first and follow [RAILWAY.md](RAILWAY.md). It ends with the steps for
+real payments.
 
 ## Every week
 
@@ -182,9 +191,11 @@ Other owner commands: `/addfaq`, `/stats`, `/resend`, `/remove`, `/export` and `
 
 | What you see | What to do |
 | --- | --- |
-| The bot does not answer at all | Look at the Railway logs. "Telegram refused TELEGRAM_BOT_TOKEN" means the token was copied wrongly. |
-| The logs say "Still missing in the settings" | Add the names it lists in Variables. |
-| The logs say "Conflict" for more than a minute | Two copies are running. Set replicas to 1 and stop any other copy. |
+| The bot does not answer at all | Open your website. If it was asleep, wake it. Then look at the logs under **Manage app**. |
+| "Telegram refused TELEGRAM_BOT_TOKEN" in the logs | Copy the token again from BotFather. |
+| "Still missing in the settings" in the logs | Add the names it lists in Secrets. |
+| "Conflict" in the logs for more than a minute | Two copies are running, for example Streamlit and Railway. Stop one of them. |
 | The website says payments are not available | Send `/check`. Usually the Supabase or Razorpay values are wrong. |
 | "Your payment is safe" but no link | The bot is not a channel admin or lacks the invite permission. It tries again every minute. |
+| The payment window does not open | Try Chrome or Safari instead of the browser inside Instagram. |
 | A student lost their link | Send them to **Get my channel link again**, or use `/resend` and give them the new link. |
